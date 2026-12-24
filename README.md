@@ -1,20 +1,21 @@
 # Studyspace
 
-A free, browser-based study planner and toolkit. It includes five practical tools designed to help students focus, remember, prepare for exams, choose an effective study routine, and reflect on progress. No AI, API key, account, or paid service is required.
+A free, browser-based study planner and toolkit that asks students to demonstrate learning before completing a new session. No AI, API key, account, or paid service is required.
 
 ## What’s inside
 
-- **Study planner:** Add sessions with dates and durations; mark them done and track progress.
+- **Study planner:** Add sessions, dates, and durations; track upcoming work.
+- **Completion proof:** Before completing a session, write a 40-character teach-back and self-check three recall cards for its subject. The saved proof stays with the session and can be reopened later. The quiz is self-graded; the website cannot objectively verify free-text answers.
 - **Focus sprint:** A 25-minute focus timer plus 5- and 15-minute breaks.
-- **Recall cards:** Make your own question-and-answer cards. Rate each one and the app schedules the next review using increasing intervals.
-- **Exam runway:** Enter a subject and exam date to build a revision map; add its checkpoints to your study plan.
-- **Study method picker:** Get a simple active-recall routine tailored to reading, memorizing, problem practice, or essay writing.
+- **Recall cards:** Create question-and-answer cards and space reviews out over time.
+- **Exam runway:** Turn an exam date into revision checkpoints and add them to the plan.
+- **Study method picker:** Get routines for reading, memorizing, problem practice, or essay writing.
 - **Learning log:** Record what you learned and what you still want to understand.
 
 ## Use it
 
-Visit the GitHub Pages site or open `index.html` in a modern browser. Your study plan, flashcards, focus-round count, and learning log are saved in that browser on that device. They are not synced across devices. Clearing browser data removes them.
+Visit the GitHub Pages site or open `index.html` in a modern browser. Your sessions, flashcards, focus count, learning log, and completion proofs are saved in that browser on that device. They are not synced across devices. Clearing browser data removes them.
 
 ## Privacy
 
-All tools run in the browser. The app does not connect to Claude, send your study data to a server, or require API credits.
+All tools run in the browser. The app does not connect to Claude, send study data to a server, or require API credits.

@@ -7,6 +7,7 @@
     <title>Studyspace — your study plan</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="proof.css">
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -119,6 +120,41 @@
           </article>
         </div>
       </section>
+
+      <dialog id="proof-dialog" class="proof-dialog" aria-labelledby="proof-title">
+        <div class="proof-content">
+          <button id="proof-close" class="proof-close" type="button" aria-label="Close session check">×</button>
+          <p class="eyebrow">Session check</p>
+          <h2 id="proof-title">Show what you learned</h2>
+          <p id="proof-session-label" class="proof-session-label"></p>
+          <section id="proof-intro" class="proof-stage">
+            <label for="proof-explanation">1. Teach it back in your own words <span>(at least 40 characters)</span></label>
+            <textarea id="proof-explanation" minlength="40" maxlength="1200" rows="4" placeholder="Explain one useful idea from this session as if you were teaching a friend…" required></textarea>
+            <label for="proof-subject">2. Choose the matching flashcard subject</label>
+            <select id="proof-subject" required><option value="">Choose a subject</option></select>
+            <p class="proof-hint">Then answer three cards from that subject. You need at least three matching cards. <a id="proof-card-link" href="#flashcard-form">Create recall cards</a>.</p>
+            <p id="proof-error" class="proof-error" role="alert" hidden></p>
+            <button id="proof-start" class="primary-button full-button" type="button">Start 3-card check</button>
+          </section>
+          <section id="proof-quiz" class="proof-stage" hidden>
+            <div class="proof-quiz-meta"><span id="proof-counter">Question 1 of 3</span><span id="proof-score">0 known</span></div>
+            <p id="proof-question" class="proof-question"></p>
+            <button id="proof-reveal" class="secondary-button" type="button">Reveal answer</button>
+            <p id="proof-answer" class="proof-answer" hidden></p>
+            <div id="proof-grade" class="proof-grade" hidden><button id="proof-missed" class="proof-missed" type="button">I missed it</button><button id="proof-knew" class="proof-knew" type="button">I knew it</button></div>
+            <p class="proof-hint">Try to recall the answer before revealing it. Be honest with your self-check.</p>
+          </section>
+          <section id="proof-result" class="proof-stage" hidden>
+            <p id="proof-result-score" class="proof-result-score"></p>
+            <p id="proof-result-message" class="proof-result-message"></p>
+            <button id="proof-complete" class="primary-button full-button" type="button" hidden>Save proof & complete session</button>
+            <button id="proof-retry" class="secondary-button full-button" type="button" hidden>Review, then try again</button>
+            <a id="proof-review-link" class="proof-review-link" href="#cards-title" hidden>Go review your cards</a>
+          </section>
+          <p class="proof-disclaimer">The teach-back and quiz result are saved on this device. The quiz is self-checked; the website can’t verify whether free-text answers are factually correct.</p>
+        </div>
+      </dialog>
+
       <footer>Small steps add up. You’ve got this.</footer>
     </main>
   </body>

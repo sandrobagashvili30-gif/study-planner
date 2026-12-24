@@ -63,6 +63,8 @@ function updateSummary() {
   document.querySelector('#next-due').textContent = next ? formatDate(next.dueDate) : 'No sessions yet';
 }
 
+let flashcards = loadList(FLASHCARD_KEY, 'recall cards');
+
 function renderSessions() {
   list.replaceChildren();
   const visible = sessions
@@ -75,11 +77,21 @@ function renderSessions() {
     const check = document.createElement('button');
     check.className = 'check-button';
     check.type = 'button';
-    check.setAttribute('aria-label', `${session.done ? 'Mark incomplete' : 'Mark complete'}: ${session.topic}`);
+    check.setAttribute('aria-label', `${session.done ? 'Reopen' : 'Prove learning and complete'}: ${session.topic}`);
     check.textContent = session.done ? '✓' : '';
     check.addEventListener('click', () => {
-      session.done = !session.done;
-      saveList(STORAGE_KEY, sessions, 'study plan');
+      if (!session.done) {
+        openProofDialog(session.id);
+        return;
+      }
+      const previousProof = session.proof;
+      session.done = false;
+      delete session.proof;
+      if (!saveList(STORAGE_KEY, sessions, 'study plan')) {
+        session.done = true;
+        if (previousProof) session.proof = previousProof;
+        return;
+      }
       renderSessions();
     });
 
@@ -103,6 +115,17 @@ function renderSessions() {
     due.textContent = formatDate(session.dueDate);
     meta.append(duration, due);
     content.append(title, meta);
+
+    if (session.done && session.proof) {
+      const proofRecord = document.createElement('details');
+      proofRecord.className = 'proof-record';
+      const proofSummary = document.createElement('summary');
+      proofSummary.textContent = `Learning proof saved · ${session.proof.score}/3 flashcards`;
+      const proofText = document.createElement('p');
+      proofText.textContent = session.proof.explanation;
+      proofRecord.append(proofSummary, proofText);
+      content.append(proofRecord);
+    }
 
     const remove = document.createElement('button');
     remove.className = 'delete-button';
@@ -148,7 +171,6 @@ form.addEventListener('submit', (event) => {
   document.querySelector('#topic').focus();
 });
 filter.addEventListener('change', renderSessions);
-renderSessions();
 
 const focusClock = document.querySelector('#focus-clock');
 const focusStatus = document.querySelector('#focus-status');
@@ -222,7 +244,6 @@ focusToggle.addEventListener('click', () => {
 document.querySelector('#focus-reset').addEventListener('click', () => setTimerMode(timerMinutes));
 updateTimer();
 
-let flashcards = loadList(FLASHCARD_KEY, 'recall cards');
 let reviewQueue = [];
 let activeCardId = null;
 let answerRevealed = false;
@@ -451,3 +472,156 @@ document.querySelector('#journal-form').addEventListener('submit', (event) => {
   renderJournal();
 });
 renderJournal();
+
+const proofDialog = document.querySelector('#proof-dialog');
+const proofSubject = document.querySelector('#proof-subject');
+const proofExplanation = document.querySelector('#proof-explanation');
+const proofIntro = document.querySelector('#proof-intro');
+const proofQuizStage = document.querySelector('#proof-quiz');
+const proofResult = document.querySelector('#proof-result');
+const proofError = document.querySelector('#proof-error');
+let proofSessionId = null;
+let proofCards = [];
+let proofCardIndex = 0;
+let proofScore = 0;
+let proofTeachback = '';
+
+function openProofDialog(sessionId) {
+  const session = sessions.find((item) => item.id === sessionId);
+  if (!session) return;
+  proofSessionId = sessionId;
+  proofCards = [];
+  proofCardIndex = 0;
+  proofScore = 0;
+  proofTeachback = '';
+  proofExplanation.value = '';
+  proofError.hidden = true;
+  proofError.textContent = '';
+  document.querySelector('#proof-session-label').textContent = `Session: ${session.topic}`;
+  proofSubject.replaceChildren();
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Choose a subject';
+  proofSubject.append(placeholder);
+  const subjects = [...new Map(flashcards.map((card) => [card.subject.trim().toLocaleLowerCase(), card.subject.trim()])).values()]
+    .filter((subject) => !session.subject || subject.toLocaleLowerCase() === session.subject.trim().toLocaleLowerCase())
+    .sort((a, b) => a.localeCompare(b));
+  subjects.forEach((subject) => {
+    const option = document.createElement('option');
+    option.value = subject;
+    option.textContent = subject;
+    proofSubject.append(option);
+  });
+  const matchingSubject = subjects.find((subject) => subject.toLocaleLowerCase() === (session.subject || '').trim().toLocaleLowerCase());
+  if (matchingSubject) proofSubject.value = matchingSubject;
+  else if (!session.subject && subjects.length === 1) proofSubject.value = subjects[0];
+  proofIntro.hidden = false;
+  proofQuizStage.hidden = true;
+  proofResult.hidden = true;
+  proofDialog.showModal();
+}
+
+function showProofError(message) {
+  proofError.textContent = message;
+  proofError.hidden = false;
+}
+
+document.querySelector('#proof-start').addEventListener('click', () => {
+  proofError.hidden = true;
+  const explanation = proofExplanation.value.trim();
+  if (explanation.length < 40) {
+    showProofError('Please write at least 40 characters explaining what you learned.');
+    proofExplanation.focus();
+    return;
+  }
+  const subject = proofSubject.value;
+  if (!subject) {
+    showProofError('Choose a flashcard subject first. If you have none, create at least three matching cards in Study Lab.');
+    proofSubject.focus();
+    return;
+  }
+  const matching = flashcards.filter((card) => card.subject.trim().toLocaleLowerCase() === subject.trim().toLocaleLowerCase());
+  if (matching.length < 3) {
+    showProofError(`You need three flashcards for ${subject}. Add ${3 - matching.length} more in Study Lab, then try again.`);
+    return;
+  }
+  proofTeachback = explanation;
+  proofCards = matching.sort((a, b) => a.dueAt.localeCompare(b.dueAt)).slice(0, 3);
+  proofCardIndex = 0;
+  proofScore = 0;
+  proofIntro.hidden = true;
+  proofQuizStage.hidden = false;
+  proofResult.hidden = true;
+  renderProofQuestion();
+});
+
+function renderProofQuestion() {
+  const card = proofCards[proofCardIndex];
+  document.querySelector('#proof-counter').textContent = `Question ${proofCardIndex + 1} of 3`;
+  document.querySelector('#proof-score').textContent = `${proofScore} known`;
+  document.querySelector('#proof-question').textContent = card.question;
+  document.querySelector('#proof-answer').textContent = card.answer;
+  document.querySelector('#proof-answer').hidden = true;
+  document.querySelector('#proof-reveal').hidden = false;
+  document.querySelector('#proof-grade').hidden = true;
+}
+
+document.querySelector('#proof-reveal').addEventListener('click', () => {
+  document.querySelector('#proof-answer').hidden = false;
+  document.querySelector('#proof-reveal').hidden = true;
+  document.querySelector('#proof-grade').hidden = false;
+});
+document.querySelector('#proof-missed').addEventListener('click', () => gradeProofCard(false));
+document.querySelector('#proof-knew').addEventListener('click', () => gradeProofCard(true));
+
+function gradeProofCard(knewIt) {
+  const card = proofCards[proofCardIndex];
+  const days = knewIt ? (card.intervalDays ? Math.min(60, Math.round(card.intervalDays * 2)) : 3) : 1;
+  card.intervalDays = days;
+  card.dueAt = new Date(Date.now() + days * 86_400_000).toISOString();
+  if (knewIt) proofScore += 1;
+  saveList(FLASHCARD_KEY, flashcards, 'recall cards');
+  proofCardIndex += 1;
+  if (proofCardIndex < proofCards.length) {
+    renderProofQuestion();
+    return;
+  }
+  proofQuizStage.hidden = true;
+  proofResult.hidden = false;
+  document.querySelector('#proof-result-score').textContent = `${proofScore}/3`;
+  const passed = proofScore === 3;
+  document.querySelector('#proof-result-message').textContent = passed
+    ? 'All three were marked correct. Save your teach-back with this completed session.'
+    : 'A session needs 3/3 to pass. Review the cards, then try again.';
+  document.querySelector('#proof-complete').hidden = !passed;
+  document.querySelector('#proof-retry').hidden = passed;
+  document.querySelector('#proof-review-link').hidden = passed;
+}
+
+document.querySelector('#proof-complete').addEventListener('click', () => {
+  const session = sessions.find((item) => item.id === proofSessionId);
+  if (!session || proofScore !== 3 || proofTeachback.length < 40) return;
+  session.done = true;
+  session.proof = {
+    explanation: proofTeachback,
+    subject: proofSubject.value,
+    score: proofScore,
+    cardIds: proofCards.map((card) => card.id),
+    completedAt: new Date().toISOString(),
+  };
+  if (!saveList(STORAGE_KEY, sessions, 'study plan')) {
+    session.done = false;
+    delete session.proof;
+    return;
+  }
+  proofDialog.close();
+  renderSessions();
+});
+document.querySelector('#proof-retry').addEventListener('click', () => {
+  proofIntro.hidden = false;
+  proofQuizStage.hidden = true;
+  proofResult.hidden = true;
+});
+document.querySelector('#proof-close').addEventListener('click', () => proofDialog.close());
+document.querySelector('#proof-review-link').addEventListener('click', () => proofDialog.close());
+renderSessions();
