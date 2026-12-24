@@ -145,3 +145,124 @@ form.addEventListener('submit', (event) => {
 
 filter.addEventListener('change', render);
 render();
+
+const tutorEndpoint = String(window.STUDYSPACE_TUTOR_API || '').trim();
+const tutorForm = document.querySelector('#tutor-form');
+const tutorQuestion = document.querySelector('#tutor-question');
+const tutorSubject = document.querySelector('#tutor-subject');
+const tutorMode = document.querySelector('#tutor-mode');
+const tutorMessages = document.querySelector('#tutor-messages');
+const tutorStatus = document.querySelector('#tutor-status');
+const tutorSend = document.querySelector('#tutor-send');
+const chatHistory = [];
+
+function appendTutorMessage(role, text, isTyping = false) {
+  const message = document.createElement('article');
+  message.className = `chat-message ${role === 'assistant' ? 'assistant-message' : 'user-message'}${isTyping ? ' typing-message' : ''}`;
+  if (role === 'assistant') {
+    const avatar = document.createElement('span');
+    avatar.className = 'message-avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent = '✦';
+    message.append(avatar);
+  }
+  const bubble = document.createElement('div');
+  bubble.className = 'message-bubble';
+  if (isTyping) {
+    bubble.innerHTML = '<span class="typing-dots" aria-label="Tutor is thinking"><i></i><i></i><i></i></span>';
+  } else {
+    const content = document.createElement('p');
+    content.textContent = text;
+    bubble.append(content);
+  }
+  message.append(bubble);
+  tutorMessages.append(message);
+  tutorMessages.scrollTop = tutorMessages.scrollHeight;
+  return message;
+}
+
+function setTutorStatus(text, ready = false) {
+  tutorStatus.textContent = text;
+  tutorStatus.classList.toggle('is-ready', ready);
+}
+
+if (tutorEndpoint) {
+  setTutorStatus('Ready when you are', true);
+} else {
+  setTutorStatus('Setup needed');
+}
+
+tutorForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!tutorForm.reportValidity()) return;
+  if (!tutorEndpoint) {
+    appendTutorMessage('assistant', 'The tutor needs a secure Claude API connection first. Follow the “Connect the tutor” steps in the project README; your API key belongs in the Worker secret settings, never in this page.');
+    return;
+  }
+
+  let endpoint;
+  try {
+    endpoint = new URL(tutorEndpoint);
+  } catch {
+    appendTutorMessage('assistant', 'The tutor endpoint in config.js is not a valid URL. Check the Worker URL and try again.');
+    return;
+  }
+  if (endpoint.protocol !== 'https:') {
+    appendTutorMessage('assistant', 'The tutor endpoint must use HTTPS. Check the Worker URL in config.js.');
+    return;
+  }
+
+  const content = tutorQuestion.value.trim();
+  const subject = tutorSubject.value.trim();
+  if (!content || !subject) return;
+  const userMessage = { role: 'user', content };
+  chatHistory.push(userMessage);
+  appendTutorMessage('user', content);
+  tutorQuestion.value = '';
+  tutorSend.disabled = true;
+  setTutorStatus('Thinking…');
+  const typingMessage = appendTutorMessage('assistant', '', true);
+
+  try {
+    const response = await fetch(endpoint.href, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subject, mode: tutorMode.value, messages: chatHistory.slice(-12) }),
+      signal: AbortSignal.timeout(60000),
+    });
+    const result = await response.json();
+    typingMessage.remove();
+    if (!response.ok) throw new Error(result.error || `Tutor request failed (${response.status}).`);
+    if (typeof result.reply !== 'string' || !result.reply.trim()) throw new Error('The tutor returned an empty reply. Try asking again.');
+    chatHistory.push({ role: 'assistant', content: result.reply });
+    appendTutorMessage('assistant', result.reply);
+    setTutorStatus('Ready when you are', true);
+  } catch (error) {
+    typingMessage.remove();
+    console.error('Tutor request failed.', error);
+    const message = error.name === 'TimeoutError'
+      ? 'The tutor took too long to reply. Please try again.'
+      : error.message || 'Could not reach the tutor. Check your connection and Worker setup, then try again.';
+    appendTutorMessage('assistant', message);
+    setTutorStatus('Connection issue');
+  } finally {
+    tutorSend.disabled = false;
+    tutorQuestion.focus();
+  }
+});
+
+document.querySelectorAll('.quick-prompts button').forEach((button) => {
+  button.addEventListener('click', () => {
+    tutorMode.value = button.dataset.mode;
+    tutorQuestion.value = button.dataset.prompt;
+    tutorQuestion.focus();
+    tutorForm.requestSubmit();
+  });
+});
+
+document.querySelector('#clear-chat').addEventListener('click', () => {
+  chatHistory.length = 0;
+  tutorMessages.replaceChildren();
+  appendTutorMessage('assistant', 'Fresh start! What subject are you working on? I can explain a tough idea, walk through a problem with you, or quiz you to see what you’ve learned.');
+  setTutorStatus(tutorEndpoint ? 'Ready when you are' : 'Setup needed', Boolean(tutorEndpoint));
+});

@@ -7,6 +7,7 @@
     <title>Studyspace — your study plan</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
+    <script src="config.js"></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -64,6 +65,42 @@
           </form>
           <p class="privacy-note"><span aria-hidden="true">◈</span> Your plan stays in this browser.</p>
         </aside>
+      </section>
+
+      <section class="tutor-section" aria-labelledby="tutor-title">
+        <div class="tutor-card">
+          <aside class="tutor-intro">
+            <div class="tutor-spark" aria-hidden="true">✦</div>
+            <p class="tutor-kicker">YOUR PERSONAL STUDY COACH</p>
+            <h2 id="tutor-title">Learn it for real.</h2>
+            <p class="tutor-description">A patient tutor for the subjects you’re working on. Ask why, get a clear explanation, then check what stuck.</p>
+            <div class="tutor-benefits"><span><i>01</i> Breaks down tricky ideas</span><span><i>02</i> Guides, doesn’t just give answers</span><span><i>03</i> Makes a quick quiz on demand</span></div>
+            <div class="tutor-orbit orbit-one"></div><div class="tutor-orbit orbit-two"></div>
+          </aside>
+          <div class="tutor-chat">
+            <div class="chat-topbar">
+              <div class="chat-avatar" aria-hidden="true">✦</div>
+              <div class="chat-identity"><strong>Studyspace Tutor</strong><span id="tutor-status">Checking connection…</span></div>
+              <button id="clear-chat" class="clear-chat" type="button">Clear chat</button>
+            </div>
+            <div id="tutor-messages" class="tutor-messages" aria-live="polite" aria-relevant="additions text">
+              <article class="chat-message assistant-message"><span class="message-avatar" aria-hidden="true">✦</span><div class="message-bubble"><p>Hey! What subject are you working on? I can explain a tough idea, walk through a problem with you, or quiz you to see what you’ve learned.</p><span class="message-time">YOUR STUDY BUDDY</span></div></article>
+            </div>
+            <div class="quick-prompts" aria-label="Try asking">
+              <button type="button" data-mode="explain" data-prompt="Explain a difficult concept in my subject in simple steps.">Explain a concept</button>
+              <button type="button" data-mode="quiz" data-prompt="Give me a short quiz on my subject, one question at a time.">Quiz me</button>
+              <button type="button" data-mode="coach" data-prompt="Help me understand a problem without giving away the answer right away.">Help with a problem</button>
+            </div>
+            <form id="tutor-form" class="tutor-form">
+              <div class="tutor-controls">
+                <label class="subject-control"><span class="visually-hidden">Study subject</span><input id="tutor-subject" name="subject" maxlength="100" placeholder="Subject (e.g. biology)" required></label>
+                <label class="mode-control"><span class="visually-hidden">Tutor mode</span><select id="tutor-mode" name="mode"><option value="coach">Study coach</option><option value="explain">Explain simply</option><option value="quiz">Quiz me</option><option value="plan">Make a study plan</option></select></label>
+              </div>
+              <div class="message-compose"><label class="visually-hidden" for="tutor-question">Your question</label><textarea id="tutor-question" name="question" maxlength="2500" rows="2" placeholder="Ask anything about your subject…" required></textarea><button id="tutor-send" class="send-button" type="submit" aria-label="Send message">↑</button></div>
+            </form>
+            <p class="tutor-disclaimer">AI can make mistakes. Your subject and chat are sent to Anthropic; don’t include personal or sensitive information.</p>
+          </div>
+        </div>
       </section>
       <footer>Small steps add up. You’ve got this.</footer>
     </main>
