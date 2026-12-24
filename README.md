@@ -34,7 +34,7 @@ No test dependencies are required.
 
 ## Contributing
 
-Small, focused contributions are welcome. Open an issue to describe a bug or proposed change, then submit a pull request with a clear summary and verification steps. Keep the app account-free and local-only: do not add telemetry, remote data storage, API keys, paid services, or external runtime dependencies. Add focused tests for changed core behavior and check keyboard access and responsive layout for interface changes. This repository does not currently define a license; please do not assume reuse or contribution terms beyond the repository's stated permissions.
+Small, focused contributions are welcome. Open an issue to describe a bug or proposed change, then submit a pull request with a clear summary and verification steps. Keep the app account-free and local-only: do not add telemetry, remote data storage, API keys, paid services, or external runtime dependencies. Add focused tests for changed core behavior and check keyboard access and responsive layout for interface changes. This project is licensed under the MIT License; see [LICENSE](LICENSE).
 
 ## Privacy and limitations
 
