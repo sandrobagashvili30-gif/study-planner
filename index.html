@@ -7,7 +7,6 @@
     <title>Studyspace — your study plan</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
-    <script src="config.js"></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -67,39 +66,57 @@
         </aside>
       </section>
 
-      <section class="tutor-section" aria-labelledby="tutor-title">
-        <div class="tutor-card">
-          <aside class="tutor-intro">
-            <div class="tutor-spark" aria-hidden="true">✦</div>
-            <p class="tutor-kicker">YOUR PERSONAL STUDY COACH</p>
-            <h2 id="tutor-title">Learn it for real.</h2>
-            <p class="tutor-description">A patient tutor for the subjects you’re working on. Ask why, get a clear explanation, then check what stuck.</p>
-            <div class="tutor-benefits"><span><i>01</i> Breaks down tricky ideas</span><span><i>02</i> Guides, doesn’t just give answers</span><span><i>03</i> Makes a quick quiz on demand</span></div>
-            <div class="tutor-orbit orbit-one"></div><div class="tutor-orbit orbit-two"></div>
-          </aside>
-          <div class="tutor-chat">
-            <div class="chat-topbar">
-              <div class="chat-avatar" aria-hidden="true">✦</div>
-              <div class="chat-identity"><strong>Studyspace Tutor</strong><span id="tutor-status">Checking connection…</span></div>
-              <button id="clear-chat" class="clear-chat" type="button">Clear chat</button>
-            </div>
-            <div id="tutor-messages" class="tutor-messages" aria-live="polite" aria-relevant="additions text">
-              <article class="chat-message assistant-message"><span class="message-avatar" aria-hidden="true">✦</span><div class="message-bubble"><p>Hey! What subject are you working on? I can explain a tough idea, walk through a problem with you, or quiz you to see what you’ve learned.</p><span class="message-time">YOUR STUDY BUDDY</span></div></article>
-            </div>
-            <div class="quick-prompts" aria-label="Try asking">
-              <button type="button" data-mode="explain" data-prompt="Explain a difficult concept in my subject in simple steps.">Explain a concept</button>
-              <button type="button" data-mode="quiz" data-prompt="Give me a short quiz on my subject, one question at a time.">Quiz me</button>
-              <button type="button" data-mode="coach" data-prompt="Help me understand a problem without giving away the answer right away.">Help with a problem</button>
-            </div>
-            <form id="tutor-form" class="tutor-form">
-              <div class="tutor-controls">
-                <label class="subject-control"><span class="visually-hidden">Study subject</span><input id="tutor-subject" name="subject" maxlength="100" placeholder="Subject (e.g. biology)" required></label>
-                <label class="mode-control"><span class="visually-hidden">Tutor mode</span><select id="tutor-mode" name="mode"><option value="coach">Study coach</option><option value="explain">Explain simply</option><option value="quiz">Quiz me</option><option value="plan">Make a study plan</option></select></label>
-              </div>
-              <div class="message-compose"><label class="visually-hidden" for="tutor-question">Your question</label><textarea id="tutor-question" name="question" maxlength="2500" rows="2" placeholder="Ask anything about your subject…" required></textarea><button id="tutor-send" class="send-button" type="submit" aria-label="Send message">↑</button></div>
+      <section class="study-lab" aria-labelledby="lab-title">
+        <div class="lab-heading"><div><p class="eyebrow">Your free study toolkit</p><h2 id="lab-title">Study Lab</h2></div><p>Five small tools to make study time count. No AI, accounts, or fees.</p></div>
+        <div class="lab-grid">
+          <article class="lab-card focus-tool" aria-labelledby="focus-title">
+            <div class="tool-heading"><span class="tool-icon focus-icon" aria-hidden="true">◷</span><div><p class="tool-number">TOOL 01</p><h3 id="focus-title">Focus sprint</h3></div></div>
+            <p class="tool-copy">Work in a short, distraction-free block. Take a proper break after.</p>
+            <div class="timer-modes" role="group" aria-label="Focus timer length"><button class="timer-mode is-selected" type="button" data-minutes="25" aria-pressed="true">Focus · 25</button><button class="timer-mode" type="button" data-minutes="5" aria-pressed="false">Short break · 5</button><button class="timer-mode" type="button" data-minutes="15" aria-pressed="false">Long break · 15</button></div>
+            <div class="timer-face"><time id="focus-clock" aria-label="25 minutes remaining">25:00</time><p id="focus-status">Ready when you are.</p></div>
+            <div class="timer-track" role="progressbar" aria-label="Timer progress" aria-valuemin="0" aria-valuemax="1500" aria-valuenow="0" id="focus-progress-bar"><span id="focus-progress"></span></div>
+            <div class="timer-actions"><button id="focus-toggle" class="primary-button" type="button">Start focus</button><button id="focus-reset" class="secondary-button" type="button">Reset</button></div>
+            <p class="round-count"><span id="focus-rounds">0</span> focus sprints completed on this device</p>
+          </article>
+
+          <article class="lab-card cards-tool" aria-labelledby="cards-title">
+            <div class="tool-heading"><span class="tool-icon cards-icon" aria-hidden="true">▤</span><div><p class="tool-number">TOOL 02</p><h3 id="cards-title">Recall cards</h3></div><span class="tool-count" id="card-count">0 cards</span></div>
+            <p class="tool-copy">Make your own cards and space reviews out to help ideas stick.</p>
+            <form id="flashcard-form" class="compact-form">
+              <label for="card-subject">Subject</label><input id="card-subject" name="subject" maxlength="50" placeholder="e.g. Biology" required>
+              <label for="card-question">Question</label><input id="card-question" name="question" maxlength="180" placeholder="What do you want to recall?" required>
+              <label for="card-answer">Answer</label><textarea id="card-answer" name="answer" rows="2" maxlength="500" placeholder="Write a short answer" required></textarea>
+              <button class="secondary-button full-button" type="submit">＋ Add recall card</button>
             </form>
-            <p class="tutor-disclaimer">AI can make mistakes. Your subject and chat are sent to Anthropic; don’t include personal or sensitive information.</p>
-          </div>
+            <div class="review-box">
+              <div class="review-meta"><span id="review-progress">Add a card to start</span><button id="review-all" class="text-button" type="button" hidden>Review all</button></div>
+              <p id="review-subject" class="review-subject" hidden></p>
+              <p id="review-question" class="review-question">Your question will appear here.</p>
+              <p id="review-answer" class="review-answer" hidden></p>
+              <div class="review-actions"><button id="reveal-answer" class="secondary-button" type="button" disabled>Show answer</button><button id="rate-again" class="rating-button" type="button" disabled>Again · 1 day</button><button id="rate-good" class="rating-button is-good" type="button" disabled>Got it · review later</button></div>
+            </div>
+          </article>
+
+          <article class="lab-card exam-tool" aria-labelledby="exam-title">
+            <div class="tool-heading"><span class="tool-icon exam-icon" aria-hidden="true">⌁</span><div><p class="tool-number">TOOL 03</p><h3 id="exam-title">Exam runway</h3></div></div>
+            <p class="tool-copy">Turn an exam date into a few manageable checkpoints.</p>
+            <form id="exam-form" class="exam-form"><label for="exam-subject">Subject</label><input id="exam-subject" name="subject" maxlength="50" placeholder="e.g. World history" required><label for="exam-date">Exam date</label><input id="exam-date" name="date" type="date" required><button class="secondary-button full-button" type="submit">Build my revision map</button></form>
+            <div id="exam-output" class="exam-output" hidden><p id="exam-countdown" class="exam-countdown"></p><ol id="exam-steps" class="exam-steps"></ol><button id="add-exam-steps" class="primary-button full-button" type="button">Add steps to my study plan</button></div>
+          </article>
+
+          <article class="lab-card method-tool" aria-labelledby="method-title">
+            <div class="tool-heading"><span class="tool-icon method-icon" aria-hidden="true">✳</span><div><p class="tool-number">TOOL 04</p><h3 id="method-title">Pick a study method</h3></div></div>
+            <p class="tool-copy">Choose what you’re working on to get a simple, research-backed routine.</p>
+            <form id="method-form" class="method-form"><label for="method-topic">Topic</label><input id="method-topic" name="topic" maxlength="70" placeholder="e.g. Cell division" required><label for="method-kind">What kind of work?</label><select id="method-kind" name="kind"><option value="recall">Remember facts or terms</option><option value="reading">Understand a reading</option><option value="problems">Practice problems</option><option value="writing">Write an essay</option></select><button class="secondary-button full-button" type="submit">Give me a routine</button></form>
+            <div id="method-output" class="method-output" hidden><p id="method-result-title" class="method-result-title"></p><ol id="method-steps" class="method-steps"></ol></div>
+          </article>
+
+          <article class="lab-card journal-tool" aria-labelledby="journal-title">
+            <div class="tool-heading"><span class="tool-icon journal-icon" aria-hidden="true">✎</span><div><p class="tool-number">TOOL 05</p><h3 id="journal-title">Learning log</h3></div><span id="journal-count" class="tool-count">0 notes</span></div>
+            <p class="tool-copy">A 60-second check-in helps you notice what’s clicking and what to do next.</p>
+            <form id="journal-form" class="compact-form journal-form"><label for="journal-subject">Subject</label><input id="journal-subject" name="subject" maxlength="50" placeholder="e.g. Chemistry" required><label for="journal-learned">One thing I learned</label><textarea id="journal-learned" name="learned" rows="2" maxlength="300" placeholder="What makes more sense now?" required></textarea><label for="journal-question">One thing I’m still unsure about</label><textarea id="journal-question" name="question" rows="2" maxlength="300" placeholder="What will I ask or review next?" required></textarea><button class="secondary-button full-button" type="submit">Save today’s reflection</button></form>
+            <div id="journal-entries" class="journal-entries" aria-live="polite"></div>
+          </article>
         </div>
       </section>
       <footer>Small steps add up. You’ve got this.</footer>

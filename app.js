@@ -1,4 +1,7 @@
 const STORAGE_KEY = 'studyspace.sessions.v1';
+const FLASHCARD_KEY = 'studyspace.flashcards.v1';
+const JOURNAL_KEY = 'studyspace.journal.v1';
+const FOCUS_ROUNDS_KEY = 'studyspace.focusRounds.v1';
 const form = document.querySelector('#session-form');
 const list = document.querySelector('#session-list');
 const emptyState = document.querySelector('#empty-state');
@@ -13,35 +16,39 @@ function localDateString(date) {
   return `${year}-${month}-${day}`;
 }
 
-function loadSessions() {
+function parseLocalDate(value) {
+  const [year, month, day] = value.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function loadList(key, label) {
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    if (!Array.isArray(stored)) throw new Error('Saved study plan is not a list.');
+    const stored = JSON.parse(localStorage.getItem(key) || '[]');
+    if (!Array.isArray(stored)) throw new Error(`${label} is not a list.`);
     return stored;
   } catch (error) {
-    console.error('Could not load your saved study plan.', error);
-    window.alert('Your saved plan could not be read. You can still add sessions, but older saved data may be unavailable.');
+    console.error(`Could not load ${label}.`, error);
+    window.alert(`Your saved ${label} could not be read. You can continue, but older saved data may be unavailable.`);
     return [];
   }
 }
 
-let sessions = loadSessions();
+let sessions = loadList(STORAGE_KEY, 'study plan');
 dateInput.value = localDateString(new Date());
 
-function saveSessions() {
+function saveList(key, value, label) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
+    localStorage.setItem(key, JSON.stringify(value));
     return true;
   } catch (error) {
-    console.error('Could not save your study plan.', error);
-    window.alert('Could not save your plan in this browser. Check your browser storage settings and try again.');
+    console.error(`Could not save ${label}.`, error);
+    window.alert(`Could not save your ${label} in this browser. Check your browser storage settings and try again.`);
     return false;
   }
 }
 
 function formatDate(value) {
-  const date = new Date(`${value}T00:00:00`);
-  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).format(parseLocalDate(value));
 }
 
 function updateSummary() {
@@ -56,7 +63,7 @@ function updateSummary() {
   document.querySelector('#next-due').textContent = next ? formatDate(next.dueDate) : 'No sessions yet';
 }
 
-function render() {
+function renderSessions() {
   list.replaceChildren();
   const visible = sessions
     .filter((session) => filter.value === 'all' || (filter.value === 'done' ? session.done : !session.done))
@@ -65,7 +72,6 @@ function render() {
   visible.forEach((session) => {
     const card = document.createElement('article');
     card.className = `session${session.done ? ' is-done' : ''}`;
-
     const check = document.createElement('button');
     check.className = 'check-button';
     check.type = 'button';
@@ -73,8 +79,8 @@ function render() {
     check.textContent = session.done ? '✓' : '';
     check.addEventListener('click', () => {
       session.done = !session.done;
-      saveSessions();
-      render();
+      saveList(STORAGE_KEY, sessions, 'study plan');
+      renderSessions();
     });
 
     const content = document.createElement('div');
@@ -105,10 +111,9 @@ function render() {
     remove.textContent = '×';
     remove.addEventListener('click', () => {
       sessions = sessions.filter((item) => item.id !== session.id);
-      saveSessions();
-      render();
+      saveList(STORAGE_KEY, sessions, 'study plan');
+      renderSessions();
     });
-
     card.append(check, content, remove);
     list.append(card);
   });
@@ -134,135 +139,314 @@ form.addEventListener('submit', (event) => {
   };
   if (!session.topic || !session.dueDate || !Number.isInteger(session.duration) || session.duration < 5 || session.duration > 600) return;
   sessions.push(session);
-  saveSessions();
+  saveList(STORAGE_KEY, sessions, 'study plan');
   form.reset();
   dateInput.value = localDateString(new Date());
   document.querySelector('#duration').value = '30';
   filter.value = 'all';
-  render();
+  renderSessions();
   document.querySelector('#topic').focus();
 });
+filter.addEventListener('change', renderSessions);
+renderSessions();
 
-filter.addEventListener('change', render);
-render();
+const focusClock = document.querySelector('#focus-clock');
+const focusStatus = document.querySelector('#focus-status');
+const focusToggle = document.querySelector('#focus-toggle');
+const focusProgress = document.querySelector('#focus-progress');
+const focusProgressBar = document.querySelector('#focus-progress-bar');
+let timerMinutes = 25;
+let secondsRemaining = timerMinutes * 60;
+let timerHandle = null;
+let focusRounds = Number(localStorage.getItem(FOCUS_ROUNDS_KEY) || 0);
+if (!Number.isFinite(focusRounds) || focusRounds < 0) focusRounds = 0;
+document.querySelector('#focus-rounds').textContent = String(focusRounds);
 
-const tutorEndpoint = String(window.STUDYSPACE_TUTOR_API || '').trim();
-const tutorForm = document.querySelector('#tutor-form');
-const tutorQuestion = document.querySelector('#tutor-question');
-const tutorSubject = document.querySelector('#tutor-subject');
-const tutorMode = document.querySelector('#tutor-mode');
-const tutorMessages = document.querySelector('#tutor-messages');
-const tutorStatus = document.querySelector('#tutor-status');
-const tutorSend = document.querySelector('#tutor-send');
-const chatHistory = [];
-
-function appendTutorMessage(role, text, isTyping = false) {
-  const message = document.createElement('article');
-  message.className = `chat-message ${role === 'assistant' ? 'assistant-message' : 'user-message'}${isTyping ? ' typing-message' : ''}`;
-  if (role === 'assistant') {
-    const avatar = document.createElement('span');
-    avatar.className = 'message-avatar';
-    avatar.setAttribute('aria-hidden', 'true');
-    avatar.textContent = '✦';
-    message.append(avatar);
-  }
-  const bubble = document.createElement('div');
-  bubble.className = 'message-bubble';
-  if (isTyping) {
-    bubble.innerHTML = '<span class="typing-dots" aria-label="Tutor is thinking"><i></i><i></i><i></i></span>';
-  } else {
-    const content = document.createElement('p');
-    content.textContent = text;
-    bubble.append(content);
-  }
-  message.append(bubble);
-  tutorMessages.append(message);
-  tutorMessages.scrollTop = tutorMessages.scrollHeight;
-  return message;
+function updateTimer() {
+  const minutes = Math.floor(secondsRemaining / 60);
+  const seconds = secondsRemaining % 60;
+  const display = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  focusClock.textContent = display;
+  focusClock.setAttribute('aria-label', `${minutes} minutes ${seconds} seconds remaining`);
+  const elapsed = timerMinutes * 60 - secondsRemaining;
+  focusProgress.style.width = `${Math.round((elapsed / (timerMinutes * 60)) * 100)}%`;
+  focusProgressBar.setAttribute('aria-valuenow', String(elapsed));
 }
 
-function setTutorStatus(text, ready = false) {
-  tutorStatus.textContent = text;
-  tutorStatus.classList.toggle('is-ready', ready);
-}
-
-if (tutorEndpoint) {
-  setTutorStatus('Ready when you are', true);
-} else {
-  setTutorStatus('Setup needed');
-}
-
-tutorForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  if (!tutorForm.reportValidity()) return;
-  if (!tutorEndpoint) {
-    appendTutorMessage('assistant', 'The tutor needs a secure Claude API connection first. Follow the “Connect the tutor” steps in the project README; your API key belongs in the Worker secret settings, never in this page.');
-    return;
-  }
-
-  let endpoint;
-  try {
-    endpoint = new URL(tutorEndpoint);
-  } catch {
-    appendTutorMessage('assistant', 'The tutor endpoint in config.js is not a valid URL. Check the Worker URL and try again.');
-    return;
-  }
-  if (endpoint.protocol !== 'https:') {
-    appendTutorMessage('assistant', 'The tutor endpoint must use HTTPS. Check the Worker URL in config.js.');
-    return;
-  }
-
-  const content = tutorQuestion.value.trim();
-  const subject = tutorSubject.value.trim();
-  if (!content || !subject) return;
-  const userMessage = { role: 'user', content };
-  chatHistory.push(userMessage);
-  appendTutorMessage('user', content);
-  tutorQuestion.value = '';
-  tutorSend.disabled = true;
-  setTutorStatus('Thinking…');
-  const typingMessage = appendTutorMessage('assistant', '', true);
-
-  try {
-    const response = await fetch(endpoint.href, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ subject, mode: tutorMode.value, messages: chatHistory.slice(-12) }),
-      signal: AbortSignal.timeout(60000),
-    });
-    const result = await response.json();
-    typingMessage.remove();
-    if (!response.ok) throw new Error(result.error || `Tutor request failed (${response.status}).`);
-    if (typeof result.reply !== 'string' || !result.reply.trim()) throw new Error('The tutor returned an empty reply. Try asking again.');
-    chatHistory.push({ role: 'assistant', content: result.reply });
-    appendTutorMessage('assistant', result.reply);
-    setTutorStatus('Ready when you are', true);
-  } catch (error) {
-    typingMessage.remove();
-    console.error('Tutor request failed.', error);
-    const message = error.name === 'TimeoutError'
-      ? 'The tutor took too long to reply. Please try again.'
-      : error.message || 'Could not reach the tutor. Check your connection and Worker setup, then try again.';
-    appendTutorMessage('assistant', message);
-    setTutorStatus('Connection issue');
-  } finally {
-    tutorSend.disabled = false;
-    tutorQuestion.focus();
-  }
-});
-
-document.querySelectorAll('.quick-prompts button').forEach((button) => {
-  button.addEventListener('click', () => {
-    tutorMode.value = button.dataset.mode;
-    tutorQuestion.value = button.dataset.prompt;
-    tutorQuestion.focus();
-    tutorForm.requestSubmit();
+function setTimerMode(minutes) {
+  window.clearInterval(timerHandle);
+  timerHandle = null;
+  timerMinutes = minutes;
+  secondsRemaining = minutes * 60;
+  focusToggle.textContent = 'Start focus';
+  focusStatus.textContent = minutes === 25 ? 'Ready for a focus sprint.' : 'Ready for a short reset.';
+  document.querySelectorAll('.timer-mode').forEach((button) => {
+    const selected = Number(button.dataset.minutes) === minutes;
+    button.classList.toggle('is-selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
   });
+  updateTimer();
+}
+
+document.querySelectorAll('.timer-mode').forEach((button) => {
+  button.addEventListener('click', () => setTimerMode(Number(button.dataset.minutes)));
+});
+focusToggle.addEventListener('click', () => {
+  if (timerHandle) {
+    window.clearInterval(timerHandle);
+    timerHandle = null;
+    focusToggle.textContent = 'Resume';
+    focusStatus.textContent = 'Paused. Take a breath, then continue.';
+    return;
+  }
+  if (secondsRemaining === 0) setTimerMode(timerMinutes);
+  focusToggle.textContent = 'Pause';
+  focusStatus.textContent = timerMinutes === 25 ? 'One thing at a time. You’ve got this.' : 'Enjoy your break.';
+  timerHandle = window.setInterval(() => {
+    secondsRemaining = Math.max(0, secondsRemaining - 1);
+    updateTimer();
+    if (secondsRemaining === 0) {
+      window.clearInterval(timerHandle);
+      timerHandle = null;
+      focusToggle.textContent = 'Start again';
+      focusStatus.textContent = timerMinutes === 25 ? 'Sprint complete! Take a short break.' : 'Break over. Ready for another sprint?';
+      if (timerMinutes === 25) {
+        focusRounds += 1;
+        localStorage.setItem(FOCUS_ROUNDS_KEY, String(focusRounds));
+        document.querySelector('#focus-rounds').textContent = String(focusRounds);
+      }
+    }
+  }, 1000);
+});
+document.querySelector('#focus-reset').addEventListener('click', () => setTimerMode(timerMinutes));
+updateTimer();
+
+let flashcards = loadList(FLASHCARD_KEY, 'recall cards');
+let reviewQueue = [];
+let activeCardId = null;
+let answerRevealed = false;
+const reviewProgress = document.querySelector('#review-progress');
+const reviewQuestion = document.querySelector('#review-question');
+const reviewAnswer = document.querySelector('#review-answer');
+const revealAnswer = document.querySelector('#reveal-answer');
+const rateAgain = document.querySelector('#rate-again');
+const rateGood = document.querySelector('#rate-good');
+
+function sortReviewQueue() {
+  reviewQueue = [...flashcards].sort((a, b) => a.dueAt.localeCompare(b.dueAt)).map((card) => card.id);
+}
+
+function renderFlashcard() {
+  document.querySelector('#card-count').textContent = `${flashcards.length} ${flashcards.length === 1 ? 'card' : 'cards'}`;
+  document.querySelector('#review-all').hidden = flashcards.length === 0;
+  const card = flashcards.find((item) => item.id === activeCardId);
+  const canReview = Boolean(card);
+  document.querySelector('#review-subject').hidden = !canReview;
+  document.querySelector('#review-subject').textContent = canReview ? card.subject : '';
+  reviewQuestion.textContent = canReview ? card.question : (flashcards.length ? 'You’ve reviewed every card in this round.' : 'Your question will appear here.');
+  reviewAnswer.textContent = canReview && answerRevealed ? card.answer : '';
+  reviewAnswer.hidden = !canReview || !answerRevealed;
+  revealAnswer.disabled = !canReview || answerRevealed;
+  rateAgain.disabled = !canReview || !answerRevealed;
+  rateGood.disabled = !canReview || !answerRevealed;
+  document.querySelector('#review-all').textContent = canReview ? 'Restart round' : 'Review all';
+  if (canReview) {
+    const position = flashcards.length - reviewQueue.length + 1;
+    reviewProgress.textContent = `Card ${Math.min(position, flashcards.length)} of ${flashcards.length}`;
+  } else {
+    reviewProgress.textContent = flashcards.length ? 'Round complete' : 'Add a card to start';
+  }
+}
+
+function startReview() {
+  sortReviewQueue();
+  activeCardId = reviewQueue.shift() || null;
+  answerRevealed = false;
+  renderFlashcard();
+}
+
+document.querySelector('#flashcard-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const cardForm = event.currentTarget;
+  if (!cardForm.reportValidity()) return;
+  const data = new FormData(cardForm);
+  const card = {
+    id: crypto.randomUUID(),
+    subject: String(data.get('subject')).trim(),
+    question: String(data.get('question')).trim(),
+    answer: String(data.get('answer')).trim(),
+    dueAt: new Date().toISOString(),
+    intervalDays: 0,
+  };
+  if (!card.subject || !card.question || !card.answer) return;
+  flashcards.push(card);
+  saveList(FLASHCARD_KEY, flashcards, 'recall cards');
+  cardForm.reset();
+  sortReviewQueue();
+  if (!activeCardId) {
+    activeCardId = reviewQueue.shift() || null;
+    answerRevealed = false;
+  } else {
+    reviewQueue.push(card.id);
+  }
+  renderFlashcard();
 });
 
-document.querySelector('#clear-chat').addEventListener('click', () => {
-  chatHistory.length = 0;
-  tutorMessages.replaceChildren();
-  appendTutorMessage('assistant', 'Fresh start! What subject are you working on? I can explain a tough idea, walk through a problem with you, or quiz you to see what you’ve learned.');
-  setTutorStatus(tutorEndpoint ? 'Ready when you are' : 'Setup needed', Boolean(tutorEndpoint));
+document.querySelector('#review-all').addEventListener('click', startReview);
+revealAnswer.addEventListener('click', () => {
+  answerRevealed = true;
+  renderFlashcard();
 });
+
+document.querySelector('#rate-again').addEventListener('click', () => rateFlashcard('again'));
+document.querySelector('#rate-good').addEventListener('click', () => rateFlashcard('good'));
+function rateFlashcard(rating) {
+  const card = flashcards.find((item) => item.id === activeCardId);
+  if (!card) return;
+  const days = rating === 'again' ? 1 : (card.intervalDays ? Math.min(60, Math.round(card.intervalDays * 2)) : 3);
+  card.intervalDays = days;
+  card.dueAt = new Date(Date.now() + days * 86_400_000).toISOString();
+  saveList(FLASHCARD_KEY, flashcards, 'recall cards');
+  if (rating === 'again') reviewQueue.push(card.id);
+  activeCardId = reviewQueue.shift() || null;
+  answerRevealed = false;
+  renderFlashcard();
+}
+sortReviewQueue();
+activeCardId = reviewQueue.shift() || null;
+renderFlashcard();
+
+let examDraft = [];
+const examDateInput = document.querySelector('#exam-date');
+examDateInput.min = localDateString(new Date());
+document.querySelector('#exam-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const examForm = event.currentTarget;
+  if (!examForm.reportValidity()) return;
+  const data = new FormData(examForm);
+  const subject = String(data.get('subject')).trim();
+  const examDate = String(data.get('date'));
+  const today = parseLocalDate(localDateString(new Date()));
+  const target = parseLocalDate(examDate);
+  const daysUntil = Math.round((target - today) / 86_400_000);
+  if (!subject || daysUntil < 0) return;
+  const offsets = [...new Set(daysUntil === 0 ? [0] : [0, Math.round(daysUntil / 2), daysUntil - 1])];
+  const tasks = offsets.map((offset, index) => {
+    let topic;
+    if (daysUntil === 0) topic = `Quick recall and calm review for ${subject}`;
+    else if (index === 0) topic = `Map the topics and spot weak areas in ${subject}`;
+    else if (offset === daysUntil - 1) topic = `Do timed practice and review mistakes for ${subject}`;
+    else topic = `Recall the toughest ${subject} topic from memory`;
+    const dueDate = localDateString(new Date(today.getTime() + offset * 86_400_000));
+    return { topic, dueDate, duration: 25, subject };
+  });
+  examDraft = tasks;
+  document.querySelector('#exam-countdown').textContent = daysUntil === 0 ? 'Your exam is today. Keep review light and take a breath.' : `${daysUntil} ${daysUntil === 1 ? 'day' : 'days'} until your exam`;
+  const steps = document.querySelector('#exam-steps');
+  steps.replaceChildren();
+  tasks.forEach((task) => {
+    const item = document.createElement('li');
+    const date = document.createElement('span');
+    date.className = 'exam-step-date';
+    date.textContent = formatDate(task.dueDate);
+    const text = document.createElement('span');
+    text.textContent = task.topic;
+    item.append(date, text);
+    steps.append(item);
+  });
+  document.querySelector('#exam-output').hidden = false;
+});
+document.querySelector('#add-exam-steps').addEventListener('click', () => {
+  if (!examDraft.length) return;
+  examDraft.forEach((task) => sessions.push({ ...task, id: crypto.randomUUID(), done: false }));
+  saveList(STORAGE_KEY, sessions, 'study plan');
+  renderSessions();
+  document.querySelector('#exam-output').hidden = true;
+  document.querySelector('#exam-form').reset();
+});
+
+const studyMethods = {
+  recall: [
+    'Close your notes and list everything you remember about the topic.',
+    'Check your notes; mark only what you missed or got wrong.',
+    'Test yourself again on those gaps, then schedule a quick revisit tomorrow.',
+  ],
+  reading: [
+    'Preview headings and turn them into two questions you want answered.',
+    'Read one small section, then look away and explain its main idea from memory.',
+    'Write a three-line summary without copying; check it against the text.',
+  ],
+  problems: [
+    'Try one problem without looking at an example; note where you get stuck.',
+    'Study one worked example and explain why each step is allowed.',
+    'Solve a similar problem from scratch, then check and correct your method.',
+  ],
+  writing: [
+    'Write your main claim in one sentence and list the evidence you have.',
+    'Make a rough outline: one point per paragraph, each linked to the claim.',
+    'Draft one paragraph, then check whether its evidence supports your point.',
+  ],
+};
+document.querySelector('#method-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const methodForm = event.currentTarget;
+  if (!methodForm.reportValidity()) return;
+  const data = new FormData(methodForm);
+  const topic = String(data.get('topic')).trim();
+  const steps = studyMethods[String(data.get('kind'))];
+  if (!topic || !steps) return;
+  document.querySelector('#method-result-title').textContent = `A 3-step routine for ${topic}`;
+  const output = document.querySelector('#method-steps');
+  output.replaceChildren();
+  steps.forEach((step) => {
+    const item = document.createElement('li');
+    item.textContent = step;
+    output.append(item);
+  });
+  document.querySelector('#method-output').hidden = false;
+});
+
+let journalEntries = loadList(JOURNAL_KEY, 'learning log');
+function renderJournal() {
+  const entries = document.querySelector('#journal-entries');
+  entries.replaceChildren();
+  document.querySelector('#journal-count').textContent = `${journalEntries.length} ${journalEntries.length === 1 ? 'note' : 'notes'}`;
+  journalEntries.slice(0, 3).forEach((entry) => {
+    const card = document.createElement('article');
+    card.className = 'journal-entry';
+    const heading = document.createElement('div');
+    heading.className = 'journal-entry-heading';
+    const subject = document.createElement('strong');
+    subject.textContent = entry.subject;
+    const date = document.createElement('time');
+    date.dateTime = entry.date;
+    date.textContent = formatDate(entry.date);
+    heading.append(subject, date);
+    const learned = document.createElement('p');
+    learned.textContent = `Learned: ${entry.learned}`;
+    const question = document.createElement('p');
+    question.textContent = `Next question: ${entry.question}`;
+    card.append(heading, learned, question);
+    entries.append(card);
+  });
+}
+document.querySelector('#journal-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const journalForm = event.currentTarget;
+  if (!journalForm.reportValidity()) return;
+  const data = new FormData(journalForm);
+  const entry = {
+    id: crypto.randomUUID(),
+    subject: String(data.get('subject')).trim(),
+    learned: String(data.get('learned')).trim(),
+    question: String(data.get('question')).trim(),
+    date: localDateString(new Date()),
+  };
+  if (!entry.subject || !entry.learned || !entry.question) return;
+  journalEntries.unshift(entry);
+  journalEntries = journalEntries.slice(0, 50);
+  saveList(JOURNAL_KEY, journalEntries, 'learning log');
+  journalForm.reset();
+  renderJournal();
+});
+renderJournal();
