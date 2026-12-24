@@ -171,6 +171,7 @@ function updateTimer() {
   const elapsed = timerMinutes * 60 - secondsRemaining;
   focusProgress.style.width = `${Math.round((elapsed / (timerMinutes * 60)) * 100)}%`;
   focusProgressBar.setAttribute('aria-valuenow', String(elapsed));
+  focusProgressBar.setAttribute('aria-valuemax', String(timerMinutes * 60));
 }
 
 function setTimerMode(minutes) {
@@ -178,7 +179,7 @@ function setTimerMode(minutes) {
   timerHandle = null;
   timerMinutes = minutes;
   secondsRemaining = minutes * 60;
-  focusToggle.textContent = 'Start focus';
+  focusToggle.textContent = minutes === 25 ? 'Start focus' : 'Start break';
   focusStatus.textContent = minutes === 25 ? 'Ready for a focus sprint.' : 'Ready for a short reset.';
   document.querySelectorAll('.timer-mode').forEach((button) => {
     const selected = Number(button.dataset.minutes) === minutes;
@@ -225,6 +226,7 @@ let flashcards = loadList(FLASHCARD_KEY, 'recall cards');
 let reviewQueue = [];
 let activeCardId = null;
 let answerRevealed = false;
+let reviewedThisRound = 0;
 const reviewProgress = document.querySelector('#review-progress');
 const reviewQuestion = document.querySelector('#review-question');
 const reviewAnswer = document.querySelector('#review-answer');
@@ -250,16 +252,14 @@ function renderFlashcard() {
   rateAgain.disabled = !canReview || !answerRevealed;
   rateGood.disabled = !canReview || !answerRevealed;
   document.querySelector('#review-all').textContent = canReview ? 'Restart round' : 'Review all';
-  if (canReview) {
-    const position = flashcards.length - reviewQueue.length + 1;
-    reviewProgress.textContent = `Card ${Math.min(position, flashcards.length)} of ${flashcards.length}`;
-  } else {
-    reviewProgress.textContent = flashcards.length ? 'Round complete' : 'Add a card to start';
-  }
+  reviewProgress.textContent = canReview
+    ? `Card ${Math.min(reviewedThisRound + 1, flashcards.length)} of ${flashcards.length}`
+    : (flashcards.length ? 'Round complete' : 'Add a card to start');
 }
 
 function startReview() {
   sortReviewQueue();
+  reviewedThisRound = 0;
   activeCardId = reviewQueue.shift() || null;
   answerRevealed = false;
   renderFlashcard();
@@ -282,14 +282,15 @@ document.querySelector('#flashcard-form').addEventListener('submit', (event) => 
   flashcards.push(card);
   saveList(FLASHCARD_KEY, flashcards, 'recall cards');
   cardForm.reset();
-  sortReviewQueue();
   if (!activeCardId) {
-    activeCardId = reviewQueue.shift() || null;
-    answerRevealed = false;
+    startReview();
   } else {
-    reviewQueue.push(card.id);
+    reviewQueue = flashcards
+      .filter((item) => item.id !== activeCardId)
+      .sort((a, b) => a.dueAt.localeCompare(b.dueAt))
+      .map((item) => item.id);
+    renderFlashcard();
   }
-  renderFlashcard();
 });
 
 document.querySelector('#review-all').addEventListener('click', startReview);
@@ -297,7 +298,6 @@ revealAnswer.addEventListener('click', () => {
   answerRevealed = true;
   renderFlashcard();
 });
-
 document.querySelector('#rate-again').addEventListener('click', () => rateFlashcard('again'));
 document.querySelector('#rate-good').addEventListener('click', () => rateFlashcard('good'));
 function rateFlashcard(rating) {
@@ -307,6 +307,7 @@ function rateFlashcard(rating) {
   card.intervalDays = days;
   card.dueAt = new Date(Date.now() + days * 86_400_000).toISOString();
   saveList(FLASHCARD_KEY, flashcards, 'recall cards');
+  reviewedThisRound += 1;
   if (rating === 'again') reviewQueue.push(card.id);
   activeCardId = reviewQueue.shift() || null;
   answerRevealed = false;
