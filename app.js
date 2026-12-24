@@ -2,24 +2,13 @@ const STORAGE_KEY = 'studyspace.sessions.v1';
 const FLASHCARD_KEY = 'studyspace.flashcards.v1';
 const JOURNAL_KEY = 'studyspace.journal.v1';
 const FOCUS_ROUNDS_KEY = 'studyspace.focusRounds.v1';
+const { localDateString, parseLocalDate, nextReviewInterval, buildExamTasks } = StudyspaceCore;
 const form = document.querySelector('#session-form');
 const list = document.querySelector('#session-list');
 const emptyState = document.querySelector('#empty-state');
 const filter = document.querySelector('#filter');
 const dateInput = document.querySelector('#due-date');
 const progressBar = document.querySelector('#progress-bar');
-
-function localDateString(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function parseLocalDate(value) {
-  const [year, month, day] = value.split('-').map(Number);
-  return new Date(year, month - 1, day);
-}
 
 function loadList(key, label) {
   try {
@@ -59,6 +48,7 @@ function updateSummary() {
   const percent = total ? Math.round((done / total) * 100) : 0;
   document.querySelector('#progress-fill').style.width = `${percent}%`;
   progressBar.setAttribute('aria-valuenow', String(percent));
+  progressBar.setAttribute('aria-valuetext', `${done} of ${total} study sessions completed`);
   const next = sessions.filter((session) => !session.done).sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
   document.querySelector('#next-due').textContent = next ? formatDate(next.dueDate) : 'No sessions yet';
 }
@@ -72,7 +62,7 @@ function renderSessions() {
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
   visible.forEach((session) => {
-    const card = document.createElement('article');
+    const card = document.createElement('li');
     card.className = `session${session.done ? ' is-done' : ''}`;
     const check = document.createElement('button');
     check.className = 'check-button';
@@ -142,9 +132,12 @@ function renderSessions() {
   });
 
   emptyState.classList.toggle('visible', visible.length === 0);
-  emptyState.innerHTML = sessions.length === 0
-    ? 'Your plan starts with one small step.<br> Add a study session to get going.'
-    : 'Nothing in this filter yet.';
+  emptyState.replaceChildren();
+  if (sessions.length === 0) {
+    emptyState.append('Your plan starts with one small step.', document.createElement('br'), ' Add a study session to get going.');
+  } else {
+    emptyState.textContent = 'Nothing in this filter yet.';
+  }
   updateSummary();
 }
 
@@ -324,7 +317,7 @@ document.querySelector('#rate-good').addEventListener('click', () => rateFlashca
 function rateFlashcard(rating) {
   const card = flashcards.find((item) => item.id === activeCardId);
   if (!card) return;
-  const days = rating === 'again' ? 1 : (card.intervalDays ? Math.min(60, Math.round(card.intervalDays * 2)) : 3);
+  const days = nextReviewInterval(rating, card.intervalDays);
   card.intervalDays = days;
   card.dueAt = new Date(Date.now() + days * 86_400_000).toISOString();
   saveList(FLASHCARD_KEY, flashcards, 'recall cards');
@@ -348,20 +341,9 @@ document.querySelector('#exam-form').addEventListener('submit', (event) => {
   const data = new FormData(examForm);
   const subject = String(data.get('subject')).trim();
   const examDate = String(data.get('date'));
-  const today = parseLocalDate(localDateString(new Date()));
-  const target = parseLocalDate(examDate);
-  const daysUntil = Math.round((target - today) / 86_400_000);
-  if (!subject || daysUntil < 0) return;
-  const offsets = [...new Set(daysUntil === 0 ? [0] : [0, Math.round(daysUntil / 2), daysUntil - 1])];
-  const tasks = offsets.map((offset, index) => {
-    let topic;
-    if (daysUntil === 0) topic = `Quick recall and calm review for ${subject}`;
-    else if (index === 0) topic = `Map the topics and spot weak areas in ${subject}`;
-    else if (offset === daysUntil - 1) topic = `Do timed practice and review mistakes for ${subject}`;
-    else topic = `Recall the toughest ${subject} topic from memory`;
-    const dueDate = localDateString(new Date(today.getTime() + offset * 86_400_000));
-    return { topic, dueDate, duration: 25, subject };
-  });
+  const plan = buildExamTasks(subject, examDate, localDateString(new Date()));
+  if (!plan) return;
+  const { daysUntil, tasks } = plan;
   examDraft = tasks;
   document.querySelector('#exam-countdown').textContent = daysUntil === 0 ? 'Your exam is today. Keep review light and take a breath.' : `${daysUntil} ${daysUntil === 1 ? 'day' : 'days'} until your exam`;
   const steps = document.querySelector('#exam-steps');
@@ -559,7 +541,9 @@ function renderProofQuestion() {
   const card = proofCards[proofCardIndex];
   document.querySelector('#proof-counter').textContent = `Question ${proofCardIndex + 1} of 3`;
   document.querySelector('#proof-score').textContent = `${proofScore} known`;
-  document.querySelector('#proof-question').textContent = card.question;
+  const question = document.querySelector('#proof-question');
+  question.textContent = card.question;
+  question.focus();
   document.querySelector('#proof-answer').textContent = card.answer;
   document.querySelector('#proof-answer').hidden = true;
   document.querySelector('#proof-reveal').hidden = false;
@@ -576,7 +560,7 @@ document.querySelector('#proof-knew').addEventListener('click', () => gradeProof
 
 function gradeProofCard(knewIt) {
   const card = proofCards[proofCardIndex];
-  const days = knewIt ? (card.intervalDays ? Math.min(60, Math.round(card.intervalDays * 2)) : 3) : 1;
+  const days = nextReviewInterval(knewIt ? 'good' : 'again', card.intervalDays);
   card.intervalDays = days;
   card.dueAt = new Date(Date.now() + days * 86_400_000).toISOString();
   if (knewIt) proofScore += 1;
@@ -588,7 +572,9 @@ function gradeProofCard(knewIt) {
   }
   proofQuizStage.hidden = true;
   proofResult.hidden = false;
-  document.querySelector('#proof-result-score').textContent = `${proofScore}/3`;
+  const resultScore = document.querySelector('#proof-result-score');
+  resultScore.textContent = `${proofScore}/3`;
+  resultScore.focus();
   const passed = proofScore === 3;
   document.querySelector('#proof-result-message').textContent = passed
     ? 'All three were marked correct. Save your teach-back with this completed session.'
@@ -621,6 +607,7 @@ document.querySelector('#proof-retry').addEventListener('click', () => {
   proofIntro.hidden = false;
   proofQuizStage.hidden = true;
   proofResult.hidden = true;
+  proofExplanation.focus();
 });
 document.querySelector('#proof-close').addEventListener('click', () => proofDialog.close());
 document.querySelector('#proof-review-link').addEventListener('click', () => proofDialog.close());

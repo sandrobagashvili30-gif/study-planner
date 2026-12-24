@@ -9,10 +9,12 @@
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="proof.css">
     <link rel="stylesheet" href="questions.css">
+    <script src="studyspace-core.js" defer></script>
     <script src="app.js" defer></script>
     <script src="question-maker.js" defer></script>
   </head>
   <body>
+    <a class="skip-link" href="#sessions-heading">Skip to study planner</a>
     <main class="shell">
       <header class="topbar">
         <a class="brand" href="./" aria-label="Studyspace home"><span class="brand-mark">S</span> studyspace</a>
@@ -31,7 +33,7 @@
             <p class="summary-label">Your progress</p>
             <p class="progress-number"><strong id="progress-count">0</strong><span> / <span id="total-count">0</span> sessions done</span></p>
           </div>
-          <div class="progress-track" role="progressbar" aria-label="Study sessions completed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar"><span id="progress-fill"></span></div>
+          <div class="progress-track" role="progressbar" aria-label="Study sessions completed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0 of 0 study sessions completed" id="progress-bar"><span id="progress-fill"></span></div>
         </article>
         <article class="summary-card next-card">
           <div class="next-icon" aria-hidden="true">↗</div>
@@ -42,10 +44,10 @@
       <section class="workspace" aria-label="Study planner">
         <section class="sessions-panel" aria-labelledby="sessions-heading">
           <div class="section-heading">
-            <div><p class="eyebrow">Your plan</p><h2 id="sessions-heading">Study sessions</h2></div>
+            <div><p class="eyebrow">Your plan</p><h2 id="sessions-heading" tabindex="-1">Study sessions</h2></div>
             <label class="filter-wrap"><span class="visually-hidden">Filter sessions</span><select id="filter"><option value="all">All sessions</option><option value="open">To do</option><option value="done">Completed</option></select></label>
           </div>
-          <div id="session-list" class="session-list" aria-live="polite"></div>
+          <ul id="session-list" class="session-list" aria-live="polite"></ul>
           <p id="empty-state" class="empty-state">Your plan starts with one small step.<br> Add a study session to get going.</p>
         </section>
 
@@ -76,7 +78,7 @@
             <div class="tool-heading"><span class="tool-icon focus-icon" aria-hidden="true">◷</span><div><p class="tool-number">TOOL 01</p><h3 id="focus-title">Focus sprint</h3></div></div>
             <p class="tool-copy">Work in a short, distraction-free block. Take a proper break after.</p>
             <div class="timer-modes" role="group" aria-label="Focus timer length"><button class="timer-mode is-selected" type="button" data-minutes="25" aria-pressed="true">Focus · 25</button><button class="timer-mode" type="button" data-minutes="5" aria-pressed="false">Short break · 5</button><button class="timer-mode" type="button" data-minutes="15" aria-pressed="false">Long break · 15</button></div>
-            <div class="timer-face"><time id="focus-clock" aria-label="25 minutes remaining">25:00</time><p id="focus-status">Ready when you are.</p></div>
+            <div class="timer-face"><time id="focus-clock" aria-label="25 minutes remaining">25:00</time><p id="focus-status" role="status">Ready when you are.</p></div>
             <div class="timer-track" role="progressbar" aria-label="Timer progress" aria-valuemin="0" aria-valuemax="1500" aria-valuenow="0" id="focus-progress-bar"><span id="focus-progress"></span></div>
             <div class="timer-actions"><button id="focus-toggle" class="primary-button" type="button">Start focus</button><button id="focus-reset" class="secondary-button" type="button">Reset</button></div>
             <p class="round-count"><span id="focus-rounds">0</span> focus sprints completed on this device</p>
@@ -106,7 +108,7 @@
             <div class="review-box">
               <div class="review-meta"><span id="review-progress">Add a card to start</span><button id="review-all" class="text-button" type="button" hidden>Review all</button></div>
               <p id="review-subject" class="review-subject" hidden></p>
-              <p id="review-question" class="review-question">Your question will appear here.</p>
+              <p id="review-question" class="review-question" tabindex="-1">Your question will appear here.</p>
               <p id="review-answer" class="review-answer" hidden></p>
               <div class="review-actions"><button id="reveal-answer" class="secondary-button" type="button" disabled>Show answer</button><button id="rate-again" class="rating-button" type="button" disabled>Again · 1 day</button><button id="rate-good" class="rating-button is-good" type="button" disabled>Got it · review later</button></div>
             </div>
@@ -116,14 +118,14 @@
             <div class="tool-heading"><span class="tool-icon exam-icon" aria-hidden="true">⌁</span><div><p class="tool-number">TOOL 03</p><h3 id="exam-title">Exam runway</h3></div></div>
             <p class="tool-copy">Turn an exam date into a few manageable checkpoints.</p>
             <form id="exam-form" class="exam-form"><label for="exam-subject">Subject</label><input id="exam-subject" name="subject" maxlength="50" placeholder="e.g. World history" required><label for="exam-date">Exam date</label><input id="exam-date" name="date" type="date" required><button class="secondary-button full-button" type="submit">Build my revision map</button></form>
-            <div id="exam-output" class="exam-output" hidden><p id="exam-countdown" class="exam-countdown"></p><ol id="exam-steps" class="exam-steps"></ol><button id="add-exam-steps" class="primary-button full-button" type="button">Add steps to my study plan</button></div>
+            <div id="exam-output" class="exam-output" hidden><p id="exam-countdown" class="exam-countdown" role="status"></p><ol id="exam-steps" class="exam-steps"></ol><button id="add-exam-steps" class="primary-button full-button" type="button">Add steps to my study plan</button></div>
           </article>
 
           <article class="lab-card method-tool" aria-labelledby="method-title">
             <div class="tool-heading"><span class="tool-icon method-icon" aria-hidden="true">✳</span><div><p class="tool-number">TOOL 04</p><h3 id="method-title">Pick a study method</h3></div></div>
             <p class="tool-copy">Choose what you’re working on to get a simple, research-backed routine.</p>
             <form id="method-form" class="method-form"><label for="method-topic">Topic</label><input id="method-topic" name="topic" maxlength="70" placeholder="e.g. Cell division" required><label for="method-kind">What kind of work?</label><select id="method-kind" name="kind"><option value="recall">Remember facts or terms</option><option value="reading">Understand a reading</option><option value="problems">Practice problems</option><option value="writing">Write an essay</option></select><button class="secondary-button full-button" type="submit">Give me a routine</button></form>
-            <div id="method-output" class="method-output" hidden><p id="method-result-title" class="method-result-title"></p><ol id="method-steps" class="method-steps"></ol></div>
+            <div id="method-output" class="method-output" hidden><p id="method-result-title" class="method-result-title" role="status"></p><ol id="method-steps" class="method-steps"></ol></div>
           </article>
 
           <article class="lab-card journal-tool" aria-labelledby="journal-title">
@@ -152,14 +154,14 @@
           </section>
           <section id="proof-quiz" class="proof-stage" hidden>
             <div class="proof-quiz-meta"><span id="proof-counter">Question 1 of 3</span><span id="proof-score">0 known</span></div>
-            <p id="proof-question" class="proof-question"></p>
+            <p id="proof-question" class="proof-question" tabindex="-1"></p>
             <button id="proof-reveal" class="secondary-button" type="button">Reveal answer</button>
             <p id="proof-answer" class="proof-answer" hidden></p>
             <div id="proof-grade" class="proof-grade" hidden><button id="proof-missed" class="proof-missed" type="button">I missed it</button><button id="proof-knew" class="proof-knew" type="button">I knew it</button></div>
             <p class="proof-hint">Try to recall the answer before revealing it. Be honest with your self-check.</p>
           </section>
           <section id="proof-result" class="proof-stage" hidden>
-            <p id="proof-result-score" class="proof-result-score"></p>
+            <p id="proof-result-score" class="proof-result-score" tabindex="-1"></p>
             <p id="proof-result-message" class="proof-result-message"></p>
             <button id="proof-complete" class="primary-button full-button" type="button" hidden>Save proof & complete session</button>
             <button id="proof-retry" class="secondary-button full-button" type="button" hidden>Review, then try again</button>
