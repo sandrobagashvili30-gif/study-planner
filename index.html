@@ -8,7 +8,9 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="proof.css">
+    <link rel="stylesheet" href="questions.css">
     <script src="app.js" defer></script>
+    <script src="question-maker.js" defer></script>
   </head>
   <body>
     <main class="shell">
@@ -89,6 +91,18 @@
               <label for="card-answer">Answer</label><textarea id="card-answer" name="answer" rows="2" maxlength="500" placeholder="Write a short answer" required></textarea>
               <button class="secondary-button full-button" type="submit">＋ Add recall card</button>
             </form>
+            <details class="question-maker">
+              <summary>Make questions from my notes</summary>
+              <p class="question-maker-copy">Paste class notes to turn key terms and definitions into recall cards. It runs in your browser; check the previews for accuracy.</p>
+              <form id="question-maker-form" class="compact-form">
+                <label for="notes-subject">Subject</label><input id="notes-subject" name="subject" maxlength="50" placeholder="e.g. Biology" required>
+                <label for="notes-text">Your notes</label><textarea id="notes-text" name="notes" rows="5" maxlength="10000" placeholder="Paste notes with a few complete sentences or bullet points…" required></textarea>
+                <button class="secondary-button full-button" type="submit">Generate question previews</button>
+              </form>
+              <p id="question-maker-message" class="question-maker-message" role="status" hidden></p>
+              <div id="question-previews" class="question-previews" hidden></div>
+              <button id="add-generated-cards" class="primary-button full-button" type="button" hidden>Add these cards to my deck</button>
+            </details>
             <div class="review-box">
               <div class="review-meta"><span id="review-progress">Add a card to start</span><button id="review-all" class="text-button" type="button" hidden>Review all</button></div>
               <p id="review-subject" class="review-subject" hidden></p>
