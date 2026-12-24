@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7fb">
+    <title>Studyspace — your study plan</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Studyspace home"><span class="brand-mark">S</span> studyspace</a>
+        <span class="local-label"><span class="status-dot"></span> Saved on this device</span>
+      </header>
+
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">A little progress, every day</p>
+        <h1 id="page-title">Make room to <span>learn.</span></h1>
+        <p class="intro-copy">Keep your deadlines clear and your next study session easy to start.</p>
+      </section>
+
+      <section class="summary" aria-label="Study progress">
+        <article class="summary-card summary-main">
+          <div>
+            <p class="summary-label">Your progress</p>
+            <p class="progress-number"><strong id="progress-count">0</strong><span> / <span id="total-count">0</span> sessions done</span></p>
+          </div>
+          <div class="progress-track" role="progressbar" aria-label="Study sessions completed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar"><span id="progress-fill"></span></div>
+        </article>
+        <article class="summary-card next-card">
+          <div class="next-icon" aria-hidden="true">↗</div>
+          <div><p class="summary-label">Up next</p><p class="next-value" id="next-due">No sessions yet</p></div>
+        </article>
+      </section>
+
+      <section class="workspace" aria-label="Study planner">
+        <section class="sessions-panel" aria-labelledby="sessions-heading">
+          <div class="section-heading">
+            <div><p class="eyebrow">Your plan</p><h2 id="sessions-heading">Study sessions</h2></div>
+            <label class="filter-wrap"><span class="visually-hidden">Filter sessions</span><select id="filter"><option value="all">All sessions</option><option value="open">To do</option><option value="done">Completed</option></select></label>
+          </div>
+          <div id="session-list" class="session-list" aria-live="polite"></div>
+          <p id="empty-state" class="empty-state">Your plan starts with one small step.<br> Add a study session to get going.</p>
+        </section>
+
+        <aside class="add-panel" aria-labelledby="add-heading">
+          <div class="add-heading-icon" aria-hidden="true">＋</div>
+          <p class="eyebrow">Plan ahead</p>
+          <h2 id="add-heading">Add a session</h2>
+          <p class="form-intro">A clear next step makes it easier to begin.</p>
+          <form id="session-form">
+            <label for="topic">What are you studying?</label>
+            <input id="topic" name="topic" maxlength="80" placeholder="e.g. Review biology notes" required>
+            <label for="subject">Subject <span class="optional">(optional)</span></label>
+            <input id="subject" name="subject" maxlength="40" placeholder="e.g. Biology">
+            <div class="form-row">
+              <div><label for="due-date">Study date</label><input id="due-date" name="dueDate" type="date" required></div>
+              <div><label for="duration">Minutes</label><input id="duration" name="duration" type="number" min="5" max="600" step="5" value="30" required></div>
+            </div>
+            <button class="add-button" type="submit"><span aria-hidden="true">＋</span> Add to my plan</button>
+          </form>
+          <p class="privacy-note"><span aria-hidden="true">◈</span> Your plan stays in this browser.</p>
+        </aside>
+      </section>
+      <footer>Small steps add up. You’ve got this.</footer>
+    </main>
+  </body>
+</html>
